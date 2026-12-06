@@ -10,6 +10,13 @@ Design ke faislay (kyun aisa banaya):
   zuban mein istemal kar sake.
 - Live recording + upload dono: demo mein mic se bolna sab se
   asaan saboot hai ke system asal awaz par chalta hai.
+- Ticket KHUD banta hai: transcript ate hi ticket ban kar table
+  mein aa jata hai, koi paste ya extra click nahi. Haath se likhna
+  sirf ek extra option hai.
+- Category cards (icon + rang + ginti): pehli nazar mein hi pata
+  chale kis type ke kitne masle hain. Tasaveer ki jagah icon cards
+  is liye ke demo mein internet ki tasaveer toot sakti hain, ye
+  design offline bhi bilkul waisa hi dikhta hai.
 - Tickets tickets.csv mein save hote hain: app band karke dobara
   kholo to purane tickets table mein wapas aa jate hain, sirf
   download par nahi rehte.
@@ -56,8 +63,9 @@ TEXT = {
         "spinner": "Whisper voice note sun raha hai...",
         "transcript_ready": "Transcript tayyar hai:",
         "transcribe_error": "Transcription mein masla: ",
-        "sec_ticket": "2. Ticket banao",
-        "manual_label": "Transcript yahan hai (chaaho to khud likh/paste bhi kar sakte ho)",
+        "sec_ticket": "2. Ticket (khud banta hai)",
+        "manual_label": "Ya khud transcript likho/paste karo (voice note se ticket khud ban jata hai)",
+        "cards_title": "Categories ek nazar mein",
         "make_btn": "Ticket banao",
         "made": "Ticket ban gaya ({method} tareeqay se).",
         "sec_demo": "3. Sample demo",
@@ -91,8 +99,9 @@ TEXT = {
         "spinner": "وسپر وائس نوٹ سن رہا ہے...",
         "transcript_ready": "ٹرانسکرپٹ تیار ہے:",
         "transcribe_error": "ٹرانسکرپشن میں مسئلہ: ",
-        "sec_ticket": "2. ٹکٹ بنائیں",
-        "manual_label": "ٹرانسکرپٹ یہاں ہے (چاہیں تو خود لکھ/پیسٹ بھی کر سکتے ہیں)",
+        "sec_ticket": "2. ٹکٹ (خود بنتا ہے)",
+        "manual_label": "یا خود ٹرانسکرپٹ لکھیں/پیسٹ کریں (وائس نوٹ سے ٹکٹ خود بن جاتا ہے)",
+        "cards_title": "کیٹیگریز ایک نظر میں",
         "make_btn": "ٹکٹ بنائیں",
         "made": "ٹکٹ بن گیا ({method} طریقے سے)۔",
         "sec_demo": "3. نمونہ ڈیمو",
@@ -124,8 +133,31 @@ with st.sidebar:
     st.caption(TEXT[lang]["lang_label"])
 T = TEXT[lang]
 
-st.title(T["title"])
-st.write(T["tagline"])
+st.markdown(
+    """
+    <style>
+    .vcd-banner {
+        background: linear-gradient(90deg, #1d4ed8, #7c3aed, #db2777);
+        padding: 22px 26px; border-radius: 14px; margin-bottom: 10px;
+    }
+    .vcd-banner h1 { color: #ffffff; margin: 0; font-size: 2.0rem; }
+    .vcd-banner p { color: #e0e7ff; margin: 6px 0 0 0; }
+    .vcd-card {
+        border-radius: 12px; padding: 14px 10px; text-align: center;
+        background: rgba(128, 128, 128, 0.10);
+        border-top: 5px solid #888;
+    }
+    .vcd-card .icon { font-size: 1.9rem; }
+    .vcd-card .name { font-weight: 700; margin-top: 2px; }
+    .vcd-card .count { font-size: 1.35rem; font-weight: 800; }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+st.markdown(
+    f'<div class="vcd-banner"><h1>{T["title"]}</h1><p>{T["tagline"]}</p></div>',
+    unsafe_allow_html=True,
+)
 
 # ---------------- Tickets: CSV se load / save ----------------
 def load_tickets():
@@ -207,6 +239,11 @@ if audio_bytes:
 
                 with st.spinner(T["spinner"]):
                     st.session_state.transcript = transcribe(tmp_path)
+                # Ticket KHUD banao: paste ya click ka intezaar nahi.
+                ticket, method = make_ticket(st.session_state.transcript)
+                add_ticket(ticket, method)
+                st.session_state["manual_text"] = st.session_state.transcript
+                st.session_state["last_method"] = method
             except Exception as e:
                 st.error(f"{T['transcribe_error']}{e}")
             finally:
@@ -214,6 +251,8 @@ if audio_bytes:
     if st.session_state.transcript:
         st.success(T["transcript_ready"])
         st.write(st.session_state.transcript)
+        if st.session_state.get("last_method"):
+            st.success(T["made"].format(method=st.session_state["last_method"]))
 
 # ---------- 2. Transcript se ticket ----------
 st.subheader(T["sec_ticket"])
@@ -245,8 +284,29 @@ else:
     m3.metric(T["m_cat"], int(tickets["Category"].nunique()))
     m4.metric(T["m_llm"], int((tickets["Method"] == "LLM").sum()))
 
-    st.caption(T["chart"])
     counts = tickets["Category"].value_counts().reindex(CATEGORIES).fillna(0).astype(int)
+    st.caption(T["cards_title"])
+    CAT_STYLE = {
+        "Bijli": ("⚡", "#f59e0b"),
+        "Pani": ("💧", "#3b82f6"),
+        "Gas": ("🔥", "#ef4444"),
+        "Safai": ("🧹", "#22c55e"),
+        "Sadak": ("🛣️", "#a855f7"),
+        "Other": ("❓", "#6b7280"),
+    }
+    card_cols = st.columns(len(CATEGORIES))
+    for col, cat in zip(card_cols, CATEGORIES):
+        icon, color = CAT_STYLE[cat]
+        with col:
+            st.markdown(
+                f'<div class="vcd-card" style="border-top-color: {color}">'
+                f'<div class="icon">{icon}</div>'
+                f'<div class="name">{cat}</div>'
+                f'<div class="count">{int(counts[cat])}</div></div>',
+                unsafe_allow_html=True,
+            )
+
+    st.caption(T["chart"])
     st.bar_chart(counts)
 
     def styled(df):

@@ -16,9 +16,12 @@ nahi banta.
 Urdu voice note do (live record ya upload), app ye deti hai:
 
 1. **Transcript:** voice note ka Urdu text (Groq Whisper se)
-2. **Ek saaf ticket:** Name, Phone, Area, Category, Issue, Priority
+2. **Ek saaf ticket, KHUD banta hai:** Name, Phone, Area, Category,
+   Issue, Priority. Transcript ate hi ticket ban kar table mein aa
+   jata hai, koi paste ya extra click nahi
 3. **Dashboard:** kul tickets, High priority, categories aur LLM
-   tickets ke stats, sath har category ka bar chart
+   tickets ke stats, har category ke icon cards (icon + rang +
+   ginti), sath bar chart
 4. **Har category ki alag table:** Bijli, Pani, Gas, Safai, Sadak
    apni apni tab mein, aur **Other (Unknown) bilkul alag** tab mein
 5. **Do zubanen:** sidebar ke toggle se poori app Roman Urdu/English
