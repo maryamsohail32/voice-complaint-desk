@@ -13,15 +13,42 @@ nahi banta.
 
 ## Ye kya karta hai
 
-Urdu voice note upload karo, app ye deti hai:
+Urdu voice note do (live record ya upload), app ye deti hai:
 
 1. **Transcript:** voice note ka Urdu text (Groq Whisper se)
 2. **Ek saaf ticket:** Name, Phone, Area, Category, Issue, Priority
-3. **Tickets ki table:** saare tickets ek Pandas table mein
-4. **CSV download:** tickets.csv
+3. **Dashboard:** kul tickets, High priority, categories aur LLM
+   tickets ke stats, sath har category ka bar chart
+4. **Har category ki alag table:** Bijli, Pani, Gas, Safai, Sadak
+   apni apni tab mein, aur **Other (Unknown) bilkul alag** tab mein
+5. **Do zubanen:** sidebar ke toggle se poori app Roman Urdu/English
+   ya Urdu script mein ho jati hai
+6. **Tickets mehfooz:** har ticket `tickets.csv` mein save hota hai,
+   app band karke dobara kholo to purane tickets table mein wapas
+   aa jate hain, aur wahi CSV download bhi milta hai
 
 Category ye hain: **Bijli, Pani, Gas, Safai, Sadak, Other**.
-Priority: **Low, Medium, High**.
+Priority: **Low, Medium, High** (table mein High lal, Medium peeli,
+Low hari rang se nazar ati hai).
+
+## Ye kis ke liye hai, aur kis ke liye nahi
+
+- **Hai:** mohallay/dukaan ke complaint desk ke liye, jahan log Urdu
+  mein bol kar masla batate hain aur likhna sab ke bas ka nahi.
+- **Nahi hai:** koi official sarkari system nahi, aur ticket ka matlab
+  ye nahi ke masla hal ho gaya, ye sirf saaf record banata hai.
+
+## Design ke faislay (kyun aisa banaya)
+
+| Faisla | Wajah |
+|---|---|
+| Whisper + LLM do alag steps | Awaz ko text banana aur text se matlab nikalna do alag kaam hain; alag rakhne se har step alag test hota hai |
+| LLM fail ho to Rules fallback | Demo API par rukay hi na; fallback ka ticket bhi banta hai, sirf tareeqa badalta hai |
+| Live recording + upload dono | Demo mein mic se bolna sab se bara saboot hai ke system asal awaz par chalta hai |
+| Har category ki alag table | Desk wale ko bijli ke masle dhundne ke liye poori list nahi chhanni parti; Other alag is liye ke ghalat category wale masle chhup na jayein |
+| Do zubanen (Roman + Urdu script) | Jo parhne wala jis zuban mein rahat mehsoos kare, app usi mein mile |
+| Tickets CSV mein save | App band honay se record zaya nahi hota; CSV hi asal register hai |
+| Key .env mein, code mein kabhi nahi | Day 24 ki API security; GitHub par key jana matlab key sab ki ho gayi |
 
 ## Kaise kaam karta hai (flow)
 
@@ -56,11 +83,14 @@ Poori list: Bijli 2, Pani 2, Gas 1, Safai 2, Sadak 2, Other 1,
 jin mein 3 High priority hain.
 
 Ek imandari wali baat: ye 10 transcripts practice data hain jo
-yahan likh kar rakhe gaye hain. Asal demo mein main apni awaz mein
-record ki hui 10 Urdu voice notes use karungi, Whisper unhi ko
-sun kar transcript banayega. (Is machine par TTS se sample awazein
-banane ki koshish hui thi, network ki wajah se na ho saki, is liye
-koi nakli audio file repo mein nahi rakhi gayi.)
+yahan likh kar rakhe gaye hain. Lekin poora system asal voice notes
+par **live test ho chuka hai** (Dec 2026, meri apni Groq key ke sath):
+WhatsApp ki asal Urdu voice note (.ogg) se Whisper ne transcript
+banaya aur LLM ne usi se ticket banaya. Ek dafa LLM wala rasta
+Cloudflare 403 ki wajah se ruka tha (ticket.py urllib se call karta
+tha), phir usay Groq SDK par badal kar theek kiya gaya, aur
+`test_llm.py` se dobara saboot ke sath test hua. Koi nakli audio
+file repo mein nahi rakhi gayi.
 
 ## Chalane ka tareeqa
 
@@ -84,8 +114,8 @@ ek demo complaint ka ticket bana kar dikhata hai. Aur
 | Voice se text (Whisper API call) | Day 24, LLM APIs: API client, key .env se |
 | Text se ticket ka JSON nikalna | Day 24, structured output aur parse_json |
 | Category chunna (Bijli/Pani/Gas...) | Day 17 / Day 19, Classification ka khayal (yahan LLM + rules classifier hai) |
-| Tickets ki table aur CSV | Week 3, Pandas (Day 12-13) |
-| App ka chehra | Streamlit |
+| Tickets ki table, stats, chart aur CSV | Week 3, Pandas (Day 12-13): groupby/value_counts ka dashboard |
+| App ka chehra, live mic recording, do zubanen | Streamlit (audio_input, sidebar, tabs, session state) |
 | Key .env mein, code mein nahi | Day 24, API security |
 
 ## Demo day ka backup
