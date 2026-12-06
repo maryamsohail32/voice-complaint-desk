@@ -23,6 +23,7 @@ Design ke faislay (kyun aisa banaya):
 - Bina GROQ_API_KEY ke bhi demo chalta hai: rules wala fallback.
 """
 
+import html
 import os
 import tempfile
 from datetime import datetime
@@ -39,7 +40,8 @@ load_dotenv()
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 IMG_DIR = os.path.join(BASE_DIR, "images")
 TABLE_COLUMNS = ["Ticket ID", "Time", "Name", "Phone", "Area",
-                 "Category", "Issue", "Priority", "Method"]
+                 "Category", "Issue", "Priority", "Status", "Method"]
+STATUSES = ["Pending", "In Progress", "Resolved"]
 CATEGORIES = ["Bijli", "Pani", "Gas", "Safai", "Sadak", "Other"]
 CAT_IMAGES = {
     "Bijli": "cat_bijli.png", "Pani": "cat_pani.png", "Gas": "cat_gas.png",
@@ -77,6 +79,11 @@ TEXT = {
         "demo_btn": "Sample demo chalao (10 tickets)",
         "demo_done": "10 sample transcripts ke tickets table mein aa gaye.",
         "sec_tickets": "Complaint tickets",
+        "latest": "Taza tareen ticket",
+        "search_label": "Ticket dhundo (naam, ilaqa ya masla likho)",
+        "filter_priority": "Priority se chhanto",
+        "status_hint": "Status badal sakte ho: ticket par kaam shuru ho to In Progress, hal ho jaye to Resolved.",
+        "footer": "Voice Complaint Desk · Maryam Sohail Ahmed · Python for AI, Ashri Tech (NASTP)",
         "empty": "Abhi koi ticket nahi. Voice note do, ya sample demo chalao.",
         "m_total": "Kul tickets",
         "m_high": "High priority",
@@ -115,6 +122,11 @@ TEXT = {
         "demo_btn": "نمونہ ڈیمو چلائیں (10 ٹکٹس)",
         "demo_done": "10 نمونہ ٹرانسکرپٹس کے ٹکٹس ٹیبل میں آ گئے۔",
         "sec_tickets": "کمپلینٹ ٹکٹس",
+        "latest": "تازہ ترین ٹکٹ",
+        "search_label": "ٹکٹ ڈھونڈیں (نام، علاقہ یا مسئلہ لکھیں)",
+        "filter_priority": "پرائیورٹی سے چھانٹیں",
+        "status_hint": "اسٹیٹس بدل سکتے ہیں: کام شروع ہو تو In Progress، حل ہو جائے تو Resolved۔",
+        "footer": "وائس کمپلینٹ ڈیسک · مریم سہیل احمد · Python for AI، Ashri Tech (NASTP)",
         "empty": "ابھی کوئی ٹکٹ نہیں۔ وائس نوٹ دیں، یا نمونہ ڈیمو چلائیں۔",
         "m_total": "کل ٹکٹس",
         "m_high": "ہائی پرائیورٹی",
@@ -146,6 +158,17 @@ st.markdown(
     .vcd-tile-name { text-align: center; font-weight: 700; margin-top: 0.15rem; }
     .vcd-tile-count { text-align: center; font-size: 1.3rem; font-weight: 800; color: #c4b5fd; }
     .vcd-brand { font-size: 1.25rem; font-weight: 800; }
+    .vcd-receipt {
+        border: 1px solid rgba(139, 92, 246, 0.55); border-left: 6px solid #8b5cf6;
+        border-radius: 12px; padding: 14px 18px; margin: 6px 0 14px 0;
+        background: rgba(139, 92, 246, 0.08);
+    }
+    .vcd-receipt .rid { font-weight: 800; font-size: 1.1rem; }
+    .vcd-chip {
+        display: inline-block; padding: 2px 10px; border-radius: 999px;
+        font-size: 0.8rem; font-weight: 700; margin-left: 6px;
+    }
+    .vcd-footer { text-align: center; color: #8b90b8; font-size: 0.85rem; margin-top: 2rem; }
     </style>
     """,
     unsafe_allow_html=True,
@@ -179,7 +202,7 @@ with st.sidebar:
             row = {
                 "Ticket ID": f"CMP-{len(st.session_state.tickets) + 1:03d}",
                 "Time": datetime.now().strftime("%Y-%m-%d %H:%M"),
-                **ticket, "Method": "Rules",
+                **ticket, "Status": "Pending", "Method": "Rules",
             }
             st.session_state.tickets = pd.concat(
                 [st.session_state.tickets, pd.DataFrame([row])], ignore_index=True
@@ -196,6 +219,8 @@ def load_tickets():
             for col in TABLE_COLUMNS:
                 if col not in df.columns:
                     df[col] = ""
+            # Purani CSV (Status se pehle wali) ke tickets Pending se shuru hote hain
+            df.loc[~df["Status"].isin(STATUSES), "Status"] = "Pending"
             return df[TABLE_COLUMNS]
         except Exception:
             pass
@@ -220,11 +245,13 @@ def add_ticket(ticket, method):
         "Ticket ID": f"CMP-{len(st.session_state.tickets) + 1:03d}",
         "Time": datetime.now().strftime("%Y-%m-%d %H:%M"),
         **ticket,
+        "Status": "Pending",
         "Method": method,
     }
     st.session_state.tickets = pd.concat(
         [st.session_state.tickets, pd.DataFrame([row])], ignore_index=True
     )
+    st.session_state["last_ticket"] = row
     save_tickets()
 
 
@@ -300,6 +327,23 @@ tickets = st.session_state.tickets
 if tickets.empty:
     st.info(T["empty"])
 else:
+    last = st.session_state.get("last_ticket")
+    if last:
+        pr = last.get("Priority", "Medium")
+        pr_color = {"High": "#ef4444", "Medium": "#f59e0b", "Low": "#22c55e"}.get(pr, "#888")
+        st.markdown(
+            f'<div class="vcd-receipt"><span class="rid">🧾 {T["latest"]}: '
+            f'{html.escape(str(last.get("Ticket ID", "")))}</span>'
+            f'<span class="vcd-chip" style="background:{pr_color};color:#fff">{html.escape(pr)}</span>'
+            f'<span class="vcd-chip" style="background:#374151;color:#fff">'
+            f'{html.escape(str(last.get("Category", "")))}</span><br>'
+            f'<b>{html.escape(str(last.get("Name", "")))}</b> · '
+            f'{html.escape(str(last.get("Phone", "")))} · '
+            f'{html.escape(str(last.get("Area", "")))}<br>'
+            f'{html.escape(str(last.get("Issue", "")))}</div>',
+            unsafe_allow_html=True,
+        )
+
     m1, m2, m3, m4 = st.columns(4)
     m1.metric(T["m_total"], len(tickets))
     m2.metric(T["m_high"], int((tickets["Priority"] == "High").sum()))
@@ -334,13 +378,46 @@ else:
             return ""
         return df.style.map(color_priority, subset=["Priority"])
 
+    f1, f2 = st.columns([2, 1])
+    query = f1.text_input(T["search_label"], key="ticket_search")
+    prio = f2.multiselect(
+        T["filter_priority"], ["High", "Medium", "Low"],
+        default=["High", "Medium", "Low"], key="ticket_prio",
+    )
+    view = tickets
+    if query.strip():
+        q = query.strip().lower()
+        view = view[view.apply(
+            lambda r: q in " ".join(str(v) for v in r.values).lower(), axis=1
+        )]
+    view = view[view["Priority"].isin(prio)]
+
     tab_names = [T["tab_all"]] + CATEGORIES[:-1] + [T["tab_other"]]
     tabs = st.tabs(tab_names)
     with tabs[0]:
-        st.dataframe(styled(tickets), width="stretch", hide_index=True)
+        st.caption(T["status_hint"])
+        edited = st.data_editor(
+            view, width="stretch", hide_index=True, key="tickets_editor",
+            column_config={
+                "Status": st.column_config.SelectboxColumn(
+                    "Status", options=STATUSES, required=True
+                )
+            },
+            disabled=[c for c in TABLE_COLUMNS if c != "Status"],
+        )
+        # Status ki tabdeeli asal table aur CSV mein wapas save karna
+        new_status = dict(zip(edited["Ticket ID"], edited["Status"]))
+        changed = False
+        for idx, row in st.session_state.tickets.iterrows():
+            want = new_status.get(row["Ticket ID"])
+            if want in STATUSES and row["Status"] != want:
+                st.session_state.tickets.at[idx, "Status"] = want
+                changed = True
+        if changed:
+            save_tickets()
     for i, cat in enumerate(CATEGORIES, start=1):
         with tabs[i]:
-            part = tickets[tickets["Category"] == cat]
+            part = view[view["Category"] == cat]
             st.caption(T["in_tab"].format(n=len(part)))
             if not part.empty:
                 st.dataframe(styled(part), width="stretch", hide_index=True)
@@ -350,3 +427,5 @@ else:
         tickets.to_csv(index=False).encode("utf-8-sig"),
         "tickets.csv", "text/csv",
     )
+
+st.markdown(f'<div class="vcd-footer">{T["footer"]}</div>', unsafe_allow_html=True)
