@@ -163,7 +163,10 @@ with st.sidebar:
     T = TEXT[lang]
     st.caption(T["lang_label"])
     has_key = bool(os.environ.get("GROQ_API_KEY"))
-    st.success(T["key_ok"]) if has_key else st.warning(T["key_no"])
+    if has_key:
+        st.success(T["key_ok"])
+    else:
+        st.warning(T["key_no"])
     st.divider()
     st.markdown(f"**{T['how_title']}**")
     for step in T["how_steps"]:
