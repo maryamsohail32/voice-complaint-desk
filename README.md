@@ -29,6 +29,11 @@ Urdu voice note do (live record ya upload), app ye deti hai:
 6. **Tickets mehfooz:** har ticket `tickets.csv` mein save hota hai,
    app band karke dobara kholo to purane tickets table mein wapas
    aa jate hain, aur wahi CSV download bhi milta hai
+7. **Desk ka asal kaam:** naya ticket ek receipt card ki surat mein
+   samne ata hai, tickets naam/ilaqay/maslay se **search** aur
+   priority se **filter** hote hain, aur har ticket ka **Status**
+   (Pending, In Progress, Resolved) table mein hi badal kar save
+   ho jata hai
 
 Category ye hain: **Bijli, Pani, Gas, Safai, Sadak, Other**.
 Priority: **Low, Medium, High** (table mein High lal, Medium peeli,
