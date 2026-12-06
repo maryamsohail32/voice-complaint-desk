@@ -1,30 +1,26 @@
 """Voice Complaint Desk - Streamlit app.
 
 Urdu voice note do (live record ya upload): Whisper usay text mein
-badalta hai, phir structured ticket banta hai, aur saare tickets
-category ke hisab se alag alag tables mein jama hote hain.
+badalta hai, ticket KHUD ban kar table mein aa jata hai, aur saare
+tickets category ke hisab se alag alag tables mein jama hote hain.
 
 Design ke faislay (kyun aisa banaya):
+- Asal product jaisa chehra: Streamlit ki default pehchan (upar
+  wala menu, "Made with Streamlit" footer) chhupayi gayi hai,
+  apna theme (.streamlit/config.toml), hero tasveer aur har
+  category ki apni bani hui tasveer (images/ folder mein, app ke
+  sath rehti hai, internet se nahi ati, is liye demo mein kabhi
+  tootti nahi).
 - Do zubanen (Roman Urdu/English aur Urdu): sidebar ke toggle se
-  poori app ki zuban badal jati hai, taake har parhne wala apni
-  zuban mein istemal kar sake.
+  poori app ki zuban badal jati hai.
 - Live recording + upload dono: demo mein mic se bolna sab se
   asaan saboot hai ke system asal awaz par chalta hai.
-- Ticket KHUD banta hai: transcript ate hi ticket ban kar table
-  mein aa jata hai, koi paste ya extra click nahi. Haath se likhna
-  sirf ek extra option hai.
-- Category cards (icon + rang + ginti): pehli nazar mein hi pata
-  chale kis type ke kitne masle hain. Tasaveer ki jagah icon cards
-  is liye ke demo mein internet ki tasaveer toot sakti hain, ye
-  design offline bhi bilkul waisa hi dikhta hai.
-- Tickets tickets.csv mein save hote hain: app band karke dobara
-  kholo to purane tickets table mein wapas aa jate hain, sirf
-  download par nahi rehte.
-- Har category ki alag table (tab): bijli wale masle ek jagah,
-  pani wale ek jagah, aur Other (jo kisi category mein na aye)
-  bilkul alag, taake desk par kaam karne wale ko dhundna na pare.
-- Bina GROQ_API_KEY ke bhi demo chalta hai: sample transcripts par
-  rules wala fallback chal kar tickets bana deta hai.
+- Ticket KHUD banta hai: transcript ate hi ticket ban jata hai,
+  koi paste ya extra click nahi.
+- Tickets tickets.csv mein save hote hain: app dobara kholo to
+  purane tickets wapas aa jate hain, sirf download par nahi rehte.
+- Har category ki alag table (tab), Other (Unknown) bilkul alag.
+- Bina GROQ_API_KEY ke bhi demo chalta hai: rules wala fallback.
 """
 
 import os
@@ -40,22 +36,33 @@ from ticket import make_ticket, ticket_from_rules
 
 load_dotenv()
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+IMG_DIR = os.path.join(BASE_DIR, "images")
 TABLE_COLUMNS = ["Ticket ID", "Time", "Name", "Phone", "Area",
                  "Category", "Issue", "Priority", "Method"]
 CATEGORIES = ["Bijli", "Pani", "Gas", "Safai", "Sadak", "Other"]
-CSV_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tickets.csv")
+CAT_IMAGES = {
+    "Bijli": "cat_bijli.png", "Pani": "cat_pani.png", "Gas": "cat_gas.png",
+    "Safai": "cat_safai.png", "Sadak": "cat_sadak.png", "Other": "cat_other.png",
+}
+CAT_EMOJI = {"Bijli": "⚡", "Pani": "💧", "Gas": "🔥",
+             "Safai": "🧹", "Sadak": "🛣️", "Other": "❓"}
+CSV_PATH = os.path.join(BASE_DIR, "tickets.csv")
 
 # ---------------- Zuban (language) ----------------
-# Poori app ke jumlay ek hi jagah: toggle sirf ye dictionary badalta hai.
 TEXT = {
     "roman": {
-        "title": "🎙️ Voice Complaint Desk",
+        "title": "Voice Complaint Desk",
         "tagline": ("Urdu voice note do, ye desk usay sun kar saaf complaint ticket "
                     "bana deta hai: kis ka masla hai, kis type ka hai, aur kitna urgent hai."),
-        "lang_label": "App ki zuban chuno",
-        "key_ok": "GROQ_API_KEY mili hai: Whisper + LLM mode chalega.",
-        "key_no": "GROQ_API_KEY nahi hai: demo/fallback mode (rules wala ticket).",
-        "sec_voice": "1. Voice note do",
+        "lang_label": "App ki zuban",
+        "key_ok": "🟢 Live mode: Whisper + LLM chalega",
+        "key_no": "🟡 Demo mode: rules wala fallback chalega",
+        "how_title": "Ye kaise kaam karta hai",
+        "how_steps": ["1. Awaz do: record ya upload",
+                      "2. Whisper Urdu text banata hai",
+                      "3. LLM ticket banata hai (fail ho to rules)"],
+        "sec_new": "Nayi complaint",
         "record": "Yahin live record karo (mic se bolo)",
         "upload": "Ya voice note upload karo (mp3, wav, m4a, ogg)",
         "no_key_voice": ("Voice note sunne ke liye GROQ_API_KEY chahiye jo abhi .env mein "
@@ -63,21 +70,19 @@ TEXT = {
         "spinner": "Whisper voice note sun raha hai...",
         "transcript_ready": "Transcript tayyar hai:",
         "transcribe_error": "Transcription mein masla: ",
-        "sec_ticket": "2. Ticket (khud banta hai)",
-        "manual_label": "Ya khud transcript likho/paste karo (voice note se ticket khud ban jata hai)",
-        "cards_title": "Categories ek nazar mein",
+        "made": "Ticket ban gaya ({method} tareeqay se) aur neeche table mein aa gaya hai.",
+        "manual_exp": "Haath se transcript likhna hai?",
+        "manual_label": "Transcript likho/paste karo",
         "make_btn": "Ticket banao",
-        "made": "Ticket ban gaya ({method} tareeqay se).",
-        "sec_demo": "3. Sample demo",
-        "demo_btn": "Sample transcripts se demo chalao",
+        "demo_btn": "Sample demo chalao (10 tickets)",
         "demo_done": "10 sample transcripts ke tickets table mein aa gaye.",
         "sec_tickets": "Complaint tickets",
-        "empty": "Abhi koi ticket nahi. Voice note do, transcript likho, ya sample demo chalao.",
+        "empty": "Abhi koi ticket nahi. Voice note do, ya sample demo chalao.",
         "m_total": "Kul tickets",
         "m_high": "High priority",
         "m_cat": "Categories",
         "m_llm": "LLM se bane",
-        "chart": "Har category ke tickets",
+        "chart": "Har category ke tickets (chart)",
         "tab_all": "Sab tickets",
         "tab_other": "Other (Unknown)",
         "in_tab": "is category mein {n} ticket(s) hain.",
@@ -85,13 +90,17 @@ TEXT = {
         "record_hint": "Record dabao, Urdu mein apni complaint bolo, phir stop karo.",
     },
     "urdu": {
-        "title": "🎙️ وائس کمپلینٹ ڈیسک",
+        "title": "وائس کمپلینٹ ڈیسک",
         "tagline": ("اردو وائس نوٹ دیں، یہ ڈیسک اسے سن کر صاف کمپلینٹ ٹکٹ بنا دیتا ہے: "
                     "کس کا مسئلہ ہے، کس قسم کا ہے، اور کتنا ضروری ہے۔"),
-        "lang_label": "ایپ کی زبان چنیں",
-        "key_ok": "GROQ_API_KEY مل گئی ہے: وسپر اور LLM موڈ چلے گا۔",
-        "key_no": "GROQ_API_KEY نہیں ہے: ڈیمو/فال بیک موڈ (رولز والا ٹکٹ)۔",
-        "sec_voice": "1. وائس نوٹ دیں",
+        "lang_label": "ایپ کی زبان",
+        "key_ok": "🟢 لائیو موڈ: وسپر اور LLM چلے گا",
+        "key_no": "🟡 ڈیمو موڈ: رولز والا فال بیک چلے گا",
+        "how_title": "یہ کیسے کام کرتا ہے",
+        "how_steps": ["1. آواز دیں: ریکارڈ یا اپلوڈ",
+                      "2. وسپر اردو ٹیکسٹ بناتا ہے",
+                      "3. LLM ٹکٹ بناتا ہے (فیل ہو تو رولز)"],
+        "sec_new": "نئی شکایت",
         "record": "یہیں لائیو ریکارڈ کریں (مائیک سے بولیں)",
         "upload": "یا وائس نوٹ اپلوڈ کریں (mp3, wav, m4a, ogg)",
         "no_key_voice": ("وائس نوٹ سننے کے لیے GROQ_API_KEY چاہیے جو ابھی .env میں نہیں ہے۔ "
@@ -99,21 +108,19 @@ TEXT = {
         "spinner": "وسپر وائس نوٹ سن رہا ہے...",
         "transcript_ready": "ٹرانسکرپٹ تیار ہے:",
         "transcribe_error": "ٹرانسکرپشن میں مسئلہ: ",
-        "sec_ticket": "2. ٹکٹ (خود بنتا ہے)",
-        "manual_label": "یا خود ٹرانسکرپٹ لکھیں/پیسٹ کریں (وائس نوٹ سے ٹکٹ خود بن جاتا ہے)",
-        "cards_title": "کیٹیگریز ایک نظر میں",
+        "made": "ٹکٹ بن گیا ({method} طریقے سے) اور نیچے ٹیبل میں آ گیا ہے۔",
+        "manual_exp": "خود ٹرانسکرپٹ لکھنا ہے؟",
+        "manual_label": "ٹرانسکرپٹ لکھیں/پیسٹ کریں",
         "make_btn": "ٹکٹ بنائیں",
-        "made": "ٹکٹ بن گیا ({method} طریقے سے)۔",
-        "sec_demo": "3. نمونہ ڈیمو",
-        "demo_btn": "نمونہ ٹرانسکرپٹس سے ڈیمو چلائیں",
+        "demo_btn": "نمونہ ڈیمو چلائیں (10 ٹکٹس)",
         "demo_done": "10 نمونہ ٹرانسکرپٹس کے ٹکٹس ٹیبل میں آ گئے۔",
         "sec_tickets": "کمپلینٹ ٹکٹس",
-        "empty": "ابھی کوئی ٹکٹ نہیں۔ وائس نوٹ دیں، ٹرانسکرپٹ لکھیں، یا نمونہ ڈیمو چلائیں۔",
+        "empty": "ابھی کوئی ٹکٹ نہیں۔ وائس نوٹ دیں، یا نمونہ ڈیمو چلائیں۔",
         "m_total": "کل ٹکٹس",
         "m_high": "ہائی پرائیورٹی",
         "m_cat": "کیٹیگریز",
         "m_llm": "LLM سے بنے",
-        "chart": "ہر کیٹیگری کے ٹکٹس",
+        "chart": "ہر کیٹیگری کے ٹکٹس (چارٹ)",
         "tab_all": "تمام ٹکٹس",
         "tab_other": "Other (نامعلوم)",
         "in_tab": "اس کیٹیگری میں {n} ٹکٹ ہیں۔",
@@ -124,40 +131,58 @@ TEXT = {
 
 st.set_page_config(page_title="Voice Complaint Desk", page_icon="🎙️", layout="wide")
 
+# Streamlit ki default pehchan chhupana: asal products apni pehchan rakhte hain.
+st.markdown(
+    """
+    <style>
+    header[data-testid="stHeader"], #MainMenu, footer,
+    .stDeployButton, div[data-testid="stToolbar"],
+    div[data-testid="stDecoration"], div[data-testid="stStatusWidget"] {
+        display: none !important;
+    }
+    .block-container { padding-top: 1.2rem; max-width: 1150px; }
+    .vcd-title { font-size: 2.3rem; font-weight: 800; line-height: 1.15; margin: 0.4rem 0 0.2rem 0; }
+    .vcd-tag { color: #a5b4fc; font-size: 1.05rem; margin-bottom: 0.6rem; }
+    .vcd-tile-name { text-align: center; font-weight: 700; margin-top: 0.15rem; }
+    .vcd-tile-count { text-align: center; font-size: 1.3rem; font-weight: 800; color: #c4b5fd; }
+    .vcd-brand { font-size: 1.25rem; font-weight: 800; }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
 with st.sidebar:
+    st.markdown('<div class="vcd-brand">🎙️ Voice Complaint Desk</div>', unsafe_allow_html=True)
+    st.caption("Maryam Sohail Ahmed · Python for AI · Ashri Tech")
+    st.divider()
     lang_choice = st.radio(
         "Language / زبان",
         ["Roman Urdu / English", "اردو (Urdu)"],
     )
     lang = "urdu" if lang_choice.startswith("اردو") else "roman"
-    st.caption(TEXT[lang]["lang_label"])
-T = TEXT[lang]
-
-st.markdown(
-    """
-    <style>
-    .vcd-banner {
-        background: linear-gradient(90deg, #1d4ed8, #7c3aed, #db2777);
-        padding: 22px 26px; border-radius: 14px; margin-bottom: 10px;
-    }
-    .vcd-banner h1 { color: #ffffff; margin: 0; font-size: 2.0rem; }
-    .vcd-banner p { color: #e0e7ff; margin: 6px 0 0 0; }
-    .vcd-card {
-        border-radius: 12px; padding: 14px 10px; text-align: center;
-        background: rgba(128, 128, 128, 0.10);
-        border-top: 5px solid #888;
-    }
-    .vcd-card .icon { font-size: 1.9rem; }
-    .vcd-card .name { font-weight: 700; margin-top: 2px; }
-    .vcd-card .count { font-size: 1.35rem; font-weight: 800; }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-st.markdown(
-    f'<div class="vcd-banner"><h1>{T["title"]}</h1><p>{T["tagline"]}</p></div>',
-    unsafe_allow_html=True,
-)
+    T = TEXT[lang]
+    st.caption(T["lang_label"])
+    has_key = bool(os.environ.get("GROQ_API_KEY"))
+    st.success(T["key_ok"]) if has_key else st.warning(T["key_no"])
+    st.divider()
+    st.markdown(f"**{T['how_title']}**")
+    for step in T["how_steps"]:
+        st.caption(step)
+    st.divider()
+    if st.button(T["demo_btn"]):
+        st.session_state.tickets = pd.DataFrame(columns=TABLE_COLUMNS)
+        for text in load_transcripts():
+            ticket = ticket_from_rules(text)
+            row = {
+                "Ticket ID": f"CMP-{len(st.session_state.tickets) + 1:03d}",
+                "Time": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                **ticket, "Method": "Rules",
+            }
+            st.session_state.tickets = pd.concat(
+                [st.session_state.tickets, pd.DataFrame([row])], ignore_index=True
+            )
+        st.session_state.tickets.to_csv(CSV_PATH, index=False, encoding="utf-8-sig")
+        st.success(T["demo_done"])
 
 # ---------------- Tickets: CSV se load / save ----------------
 def load_tickets():
@@ -200,79 +225,73 @@ def add_ticket(ticket, method):
     save_tickets()
 
 
-has_key = bool(os.environ.get("GROQ_API_KEY"))
-st.caption(T["key_ok"] if has_key else T["key_no"])
+# ---------------- Hero ----------------
+hero_path = os.path.join(IMG_DIR, "hero.png")
+if os.path.exists(hero_path):
+    st.image(hero_path, width="stretch")
+st.markdown(f'<div class="vcd-title">{T["title"]}</div>', unsafe_allow_html=True)
+st.markdown(f'<div class="vcd-tag">{T["tagline"]}</div>', unsafe_allow_html=True)
 
-# ---------- 1. Voice: live record ya upload ----------
-st.subheader(T["sec_voice"])
-col_rec, col_up = st.columns(2)
-audio_bytes, audio_suffix, audio_name = None, ".wav", "recorded"
-with col_rec:
-    if hasattr(st, "audio_input"):
-        recorded = st.audio_input(T["record"])
-        st.caption(T["record_hint"])
-        if recorded is not None:
-            audio_bytes = recorded.getvalue()
-            audio_suffix = ".wav"
-            audio_name = f"record-{len(audio_bytes)}"
-    else:
-        st.info("Live recording ke liye naya Streamlit chahiye: pip install -U streamlit")
-with col_up:
-    uploaded = st.file_uploader(T["upload"], type=["mp3", "wav", "m4a", "ogg"])
-    if uploaded is not None:
-        audio_bytes = uploaded.read()
-        audio_suffix = os.path.splitext(uploaded.name)[1] or ".mp3"
-        audio_name = uploaded.name
-
-if audio_bytes:
-    sig = (audio_name, len(audio_bytes))
-    if sig != st.session_state.audio_sig:
-        st.session_state.audio_sig = sig
-        if not has_key:
-            st.warning(T["no_key_voice"])
+# ---------- Nayi complaint: live record ya upload ----------
+with st.container(border=True):
+    st.subheader(T["sec_new"])
+    col_rec, col_up = st.columns(2)
+    audio_bytes, audio_suffix, audio_name = None, ".wav", "recorded"
+    with col_rec:
+        if hasattr(st, "audio_input"):
+            recorded = st.audio_input(T["record"])
+            st.caption(T["record_hint"])
+            if recorded is not None:
+                audio_bytes = recorded.getvalue()
+                audio_suffix = ".wav"
+                audio_name = f"record-{len(audio_bytes)}"
         else:
-            with tempfile.NamedTemporaryFile(delete=False, suffix=audio_suffix) as tmp:
-                tmp.write(audio_bytes)
-                tmp_path = tmp.name
-            try:
-                from transcribe import transcribe
+            st.info("Live recording ke liye naya Streamlit chahiye: pip install -U streamlit")
+    with col_up:
+        uploaded = st.file_uploader(T["upload"], type=["mp3", "wav", "m4a", "ogg"])
+        if uploaded is not None:
+            audio_bytes = uploaded.read()
+            audio_suffix = os.path.splitext(uploaded.name)[1] or ".mp3"
+            audio_name = uploaded.name
 
-                with st.spinner(T["spinner"]):
-                    st.session_state.transcript = transcribe(tmp_path)
-                # Ticket KHUD banao: paste ya click ka intezaar nahi.
-                ticket, method = make_ticket(st.session_state.transcript)
-                add_ticket(ticket, method)
-                st.session_state["manual_text"] = st.session_state.transcript
-                st.session_state["last_method"] = method
-            except Exception as e:
-                st.error(f"{T['transcribe_error']}{e}")
-            finally:
-                os.unlink(tmp_path)
-    if st.session_state.transcript:
-        st.success(T["transcript_ready"])
-        st.write(st.session_state.transcript)
-        if st.session_state.get("last_method"):
-            st.success(T["made"].format(method=st.session_state["last_method"]))
+    if audio_bytes:
+        sig = (audio_name, len(audio_bytes))
+        if sig != st.session_state.audio_sig:
+            st.session_state.audio_sig = sig
+            if not has_key:
+                st.warning(T["no_key_voice"])
+            else:
+                with tempfile.NamedTemporaryFile(delete=False, suffix=audio_suffix) as tmp:
+                    tmp.write(audio_bytes)
+                    tmp_path = tmp.name
+                try:
+                    from transcribe import transcribe
 
-# ---------- 2. Transcript se ticket ----------
-st.subheader(T["sec_ticket"])
-manual = st.text_area(
-    T["manual_label"], value=st.session_state.transcript, height=110, key="manual_text"
-)
-if st.button(T["make_btn"]) and manual.strip():
-    ticket, method = make_ticket(manual.strip())
-    add_ticket(ticket, method)
-    st.success(T["made"].format(method=method))
+                    with st.spinner(T["spinner"]):
+                        st.session_state.transcript = transcribe(tmp_path)
+                    # Ticket KHUD banao: paste ya click ka intezaar nahi.
+                    ticket, method = make_ticket(st.session_state.transcript)
+                    add_ticket(ticket, method)
+                    st.session_state["manual_text"] = st.session_state.transcript
+                    st.session_state["last_method"] = method
+                except Exception as e:
+                    st.error(f"{T['transcribe_error']}{e}")
+                finally:
+                    os.unlink(tmp_path)
+        if st.session_state.transcript:
+            st.success(T["transcript_ready"])
+            st.write(st.session_state.transcript)
+            if st.session_state.get("last_method"):
+                st.success(T["made"].format(method=st.session_state["last_method"]))
 
-# ---------- 3. Sample demo (bina key ke) ----------
-st.subheader(T["sec_demo"])
-if st.button(T["demo_btn"]):
-    st.session_state.tickets = pd.DataFrame(columns=TABLE_COLUMNS)
-    for text in load_transcripts():
-        add_ticket(ticket_from_rules(text), "Rules")
-    st.success(T["demo_done"])
+    with st.expander(T["manual_exp"]):
+        manual = st.text_area(T["manual_label"], height=110, key="manual_text")
+        if st.button(T["make_btn"]) and manual.strip():
+            ticket, method = make_ticket(manual.strip())
+            add_ticket(ticket, method)
+            st.success(T["made"].format(method=method))
 
-# ---------- Tickets: stats, chart, category tables ----------
+# ---------- Tickets: stats, category tiles, chart, tables ----------
 st.subheader(T["sec_tickets"])
 tickets = st.session_state.tickets
 if tickets.empty:
@@ -285,29 +304,21 @@ else:
     m4.metric(T["m_llm"], int((tickets["Method"] == "LLM").sum()))
 
     counts = tickets["Category"].value_counts().reindex(CATEGORIES).fillna(0).astype(int)
-    st.caption(T["cards_title"])
-    CAT_STYLE = {
-        "Bijli": ("⚡", "#f59e0b"),
-        "Pani": ("💧", "#3b82f6"),
-        "Gas": ("🔥", "#ef4444"),
-        "Safai": ("🧹", "#22c55e"),
-        "Sadak": ("🛣️", "#a855f7"),
-        "Other": ("❓", "#6b7280"),
-    }
-    card_cols = st.columns(len(CATEGORIES))
-    for col, cat in zip(card_cols, CATEGORIES):
-        icon, color = CAT_STYLE[cat]
+    tile_cols = st.columns(len(CATEGORIES))
+    for col, cat in zip(tile_cols, CATEGORIES):
         with col:
-            st.markdown(
-                f'<div class="vcd-card" style="border-top-color: {color}">'
-                f'<div class="icon">{icon}</div>'
-                f'<div class="name">{cat}</div>'
-                f'<div class="count">{int(counts[cat])}</div></div>',
-                unsafe_allow_html=True,
-            )
+            img_path = os.path.join(IMG_DIR, CAT_IMAGES[cat])
+            if os.path.exists(img_path):
+                st.image(img_path, width="stretch")
+            else:
+                st.markdown(f'<div style="text-align:center;font-size:2rem">{CAT_EMOJI[cat]}</div>',
+                            unsafe_allow_html=True)
+            st.markdown(f'<div class="vcd-tile-name">{cat}</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="vcd-tile-count">{int(counts[cat])}</div>',
+                        unsafe_allow_html=True)
 
-    st.caption(T["chart"])
-    st.bar_chart(counts)
+    with st.expander(T["chart"]):
+        st.bar_chart(counts)
 
     def styled(df):
         def color_priority(v):

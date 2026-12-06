@@ -45,6 +45,8 @@ Low hari rang se nazar ati hai).
 
 | Faisla | Wajah |
 |---|---|
+| Product jaisa chehra: apna theme, hero tasveer, Streamlit ki default pehchan chhupayi | Pehli nazar mein hi lage ke ye ek sochi samjhi product hai, bani banayi template nahi |
+| Category ki tasaveer app ke andar (images/ folder) | Internet se ati tasaveer demo mein toot sakti hain; sath wali files kabhi nahi tootteen |
 | Whisper + LLM do alag steps | Awaz ko text banana aur text se matlab nikalna do alag kaam hain; alag rakhne se har step alag test hota hai |
 | LLM fail ho to Rules fallback | Demo API par rukay hi na; fallback ka ticket bhi banta hai, sirf tareeqa badalta hai |
 | Live recording + upload dono | Demo mein mic se bolna sab se bara saboot hai ke system asal awaz par chalta hai |
