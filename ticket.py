@@ -14,9 +14,7 @@ Ticket ke fields: Name, Phone, Area, Category, Issue, Priority.
 import json
 import os
 import re
-import urllib.request
 
-GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 MODEL = "openai/gpt-oss-20b"
 
 CATEGORIES = ["Bijli", "Pani", "Gas", "Safai", "Sadak", "Other"]
@@ -31,26 +29,26 @@ Message: """
 
 
 def ticket_from_llm(text):
-    """Groq se JSON ticket, ya None agar key na ho ya call fail ho."""
+    """Groq se JSON ticket, ya None agar key na ho ya call fail ho.
+
+    Groq ki official library (SDK) istemal hoti hai, jaise transcribe.py
+    mein Whisper ke liye hoti hai. Seedha urllib se call karne par
+    Cloudflare 403 (error 1010) deta hai, is liye SDK hi sahi rasta hai.
+    """
     key = os.environ.get("GROQ_API_KEY")
     if not key:
         return None
-    body = json.dumps({
-        "model": MODEL,
-        "messages": [{"role": "user", "content": PROMPT + text}],
-        "temperature": 0,
-        "response_format": {"type": "json_object"},
-    }).encode()
-    req = urllib.request.Request(
-        GROQ_URL, data=body,
-        headers={"Authorization": f"Bearer {key}",
-                 "Content-Type": "application/json"},
-    )
     try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            data = json.load(resp)
-        content = data["choices"][0]["message"]["content"]
-        raw = json.loads(content)
+        from groq import Groq
+
+        client = Groq(api_key=key)
+        chat = client.chat.completions.create(
+            model=MODEL,
+            messages=[{"role": "user", "content": PROMPT + text}],
+            temperature=0,
+            response_format={"type": "json_object"},
+        )
+        raw = json.loads(chat.choices[0].message.content)
     except Exception:
         return None
     ticket = _clean(raw)
